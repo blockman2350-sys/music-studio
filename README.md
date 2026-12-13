@@ -2,7 +2,7 @@
 
 A local AI song generation studio powered by [audio.cpp](https://github.com/0xShug0/audio.cpp). Generate full songs with vocals from lyrics and style prompts, instrumentals, and covers/remixes of your own audio — entirely on-device.
 
-![Install with Pinokio](https://badges.pinokio.co/install.svg)
+[![Install with Pinokio](https://badges.pinokio.co/install.svg)](https://github.com/blockman2350-sys/music-studio)
 
 ## Features
 
