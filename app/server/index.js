@@ -454,6 +454,7 @@ async function handleGenerate(req, res) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(30 * 60 * 1000),
     });
     const text = await r.text();
     let json;
