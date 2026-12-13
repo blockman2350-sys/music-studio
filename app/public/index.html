@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Music Studio</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="bg-blobs" aria-hidden="true">
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-note">&#9834;</span>
+    <div>
+      <h1>Music Studio</h1>
+      <p class="tagline">local AI song generation &middot; audio.cpp</p>
+    </div>
+  </div>
+  <div class="engine-pill" id="enginePill"><span class="dot"></span><span id="engineText">starting&hellip;</span></div>
+</header>
+
+<main class="layout">
+  <!-- ============ CONTROLS ============ -->
+  <section class="card controls">
+    <div class="seg" id="modeSeg">
+      <button class="seg-btn active" data-mode="song">Song</button>
+      <button class="seg-btn" data-mode="instrumental">Instrumental</button>
+      <button class="seg-btn" data-mode="cover">Cover</button>
+    </div>
+
+    <label class="field">
+      <span class="label">Engine</span>
+      <select id="modelSelect">
+        <option value="yue2">YuE2 &mdash; songs with vocals</option>
+        <option value="ace-step">ACE-Step &mdash; songs, instrumentals &amp; covers</option>
+      </select>
+    </label>
+
+    <label class="field">
+      <span class="label">Style / prompt</span>
+      <input id="styleInput" type="text" placeholder="e.g. dreamy synth-pop, female vocals, 100 bpm">
+    </label>
+
+    <label class="field" id="lyricsField">
+      <span class="label">Lyrics <em>(optional for instrumental)</em></span>
+      <textarea id="lyricsInput" rows="7" placeholder="[Verse]&#10;Your lyrics here&hellip;&#10;&#10;[Chorus]&#10;The hook goes here"></textarea>
+    </label>
+
+    <div class="field" id="coverField" hidden>
+      <span class="label">Source audio</span>
+      <input id="audioFile" type="file" accept="audio/*">
+      <p class="hint" id="audioName">No file chosen</p>
+    </div>
+
+    <div class="grid2">
+      <label class="field">
+        <span class="label">Duration (sec, 0 = auto)</span>
+        <input id="durationInput" type="number" min="0" max="600" value="0" placeholder="0">
+      </label>
+      <label class="field">
+        <span class="label">Seed (-1 = random)</span>
+        <input id="seedInput" type="number" value="-1">
+      </label>
+    </div>
+
+    <details class="advanced">
+      <summary>Advanced</summary>
+      <div class="grid2">
+        <label class="field" id="cotField">
+          <span class="label">YuE2 planning (cot)</span>
+          <select id="cotSelect">
+            <option value="off">off &mdash; fastest</option>
+            <option value="melody">melody</option>
+            <option value="full" selected>full</option>
+          </select>
+        </label>
+        <label class="field" id="stepsField" hidden>
+          <span class="label">Diffusion steps</span>
+          <input id="stepsInput" type="number" min="1" max="50" value="8">
+        </label>
+        <label class="field" id="guidanceField" hidden>
+          <span class="label">Guidance scale</span>
+          <input id="guidanceInput" type="number" min="0" max="30" step="0.1" value="1">
+        </label>
+      </div>
+      <label class="field">
+        <span class="label">Negative prompt</span>
+        <input id="negativeInput" type="text" placeholder="NO USER INPUT">
+      </label>
+    </details>
+
+    <button id="generateBtn" class="generate-btn">
+      <span class="btn-label">Generate</span>
+      <span class="btn-spinner" hidden></span>
+    </button>
+    <p class="hint center" id="genHint">Generation can take several minutes on CPU/low-VRAM hardware.</p>
+  </section>
+
+  <!-- ============ OUTPUT ============ -->
+  <section class="card output">
+    <div class="art" id="artTile">
+      <canvas id="waveCanvas"></canvas>
+      <div class="art-meta">
+        <span id="nowTitle">Nothing playing yet</span>
+        <span id="nowMeta">your tracks will appear here</span>
+      </div>
+    </div>
+
+    <audio id="player" controls preload="metadata"></audio>
+
+    <div class="actions">
+      <a id="downloadBtn" class="btn ghost" download>Download WAV</a>
+      <button id="stopBtn" class="btn ghost" hidden>Stop</button>
+    </div>
+
+    <div class="progress-wrap" id="progressWrap" hidden>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-text"><span id="progressText">generating&hellip;</span><span id="elapsedText">0:00</span></div>
+      <pre class="engine-log" id="engineLog"></pre>
+    </div>
+  </section>
+</main>
+
+<section class="library">
+  <h2>Your tracks</h2>
+  <div class="track-grid" id="trackGrid">
+    <p class="empty" id="emptyMsg">No tracks yet &mdash; generate your first song!</p>
+  </div>
+</section>
+
+<footer class="footer">
+  <span>Powered by <a href="https://github.com/0xShug0/audio.cpp" target="_blank" rel="noopener">audio.cpp</a> &middot; YuE2 &amp; ACE-Step &middot; 100% local</span>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>

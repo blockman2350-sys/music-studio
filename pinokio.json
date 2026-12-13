@@ -1,0 +1,5 @@
+{
+  "title": "Music Studio",
+  "description": "A local AI song generation studio powered by audio.cpp. Generate full songs with vocals from lyrics and style prompts, instrumentals, and covers/remixes of your own audio — entirely on-device with YuE2 and ACE-Step models.",
+  "icon": "icon.png"
+}

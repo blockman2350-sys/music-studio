@@ -1,0 +1,10 @@
+{
+  "name": "music-studio-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local web backend for Music Studio (audio.cpp engine bridge)",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js"
+  }
+}
