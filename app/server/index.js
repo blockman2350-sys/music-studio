@@ -450,18 +450,12 @@ async function handleGenerate(req, res) {
   if (typeof body.busy_timeout_ms === 'number') payload.busy_timeout_ms = body.busy_timeout_ms;
 
   const out = await enqueue(async () => {
-    const r = await fetch(`http://127.0.0.1:${state.enginePort}/v1/tasks/run`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(30 * 60 * 1000),
-    });
-    const text = await r.text();
+    const { status, text } = await postJson(`http://127.0.0.1:${state.enginePort}/v1/tasks/run`, payload);
     let json;
     try { json = JSON.parse(text); } catch { json = { raw: text }; }
-    if (!r.ok) {
+    if (status < 200 || status >= 300) {
       const msg = json && json.error && json.error.message ? json.error.message : text.slice(0, 500);
-      return { ok: false, status: r.status, error: msg };
+      return { ok: false, status, error: msg };
     }
     const saved = await saveResultAudio(json, model);
     return { ok: true, result: json, files: saved };
@@ -472,6 +466,33 @@ async function handleGenerate(req, res) {
     return;
   }
   sendJson(res, 200, out);
+}
+
+// fetch() (undici) enforces a ~300s headers timeout that kills long
+// generations, so use http.request which has no such limit.
+function postJson(url, payload, timeoutMs = 60 * 60 * 1000) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const data = Buffer.from(JSON.stringify(payload));
+    const req = http.request({
+      hostname: u.hostname,
+      port: u.port,
+      path: u.pathname + u.search,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Content-Length': data.length,
+      },
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(chunks).toString('utf8') }));
+      res.on('error', reject);
+    });
+    req.on('error', reject);
+    req.setTimeout(timeoutMs, () => req.destroy(new Error('engine request timed out')));
+    req.end(data);
+  });
 }
 
 // ---------------------------------------------------------------------------
