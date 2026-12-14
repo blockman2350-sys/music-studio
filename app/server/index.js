@@ -365,14 +365,59 @@ async function handleModels(res) {
   }
 }
 
-async function handleFiles(res, method, pathname) {
-  if (method === 'GET' && pathname === '/api/files') {
+async function handleFiles(req, res, pathname) {
+  if (req.method === 'GET' && pathname === '/api/files') {
     sendJson(res, 200, { files: await listOutputs() });
     return;
   }
   const m = pathname.match(/^\/api\/files\/(.+)$/);
-  if (m && method === 'DELETE') {
-    const name = path.basename(decodeURIComponent(m[1]));
+  if (!m) {
+    sendError(res, 404, 'not found');
+    return;
+  }
+  const name = path.basename(decodeURIComponent(m[1]));
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    const file = path.join(OUTPUTS_DIR, name);
+    if (path.dirname(file) !== OUTPUTS_DIR || path.extname(name).toLowerCase() !== '.wav') {
+      sendError(res, 404, 'not found');
+      return;
+    }
+    let st;
+    try { st = await fsp.stat(file); } catch {
+      sendError(res, 404, 'not found');
+      return;
+    }
+    const headers = {
+      'Content-Type': 'audio/wav',
+      'Accept-Ranges': 'bytes',
+      'Cache-Control': 'no-cache',
+    };
+    const range = req.headers.range;
+    const rm = range && range.match(/bytes=(\d*)-(\d*)/);
+    if (rm && (rm[1] || rm[2])) {
+      let start = rm[1] ? parseInt(rm[1], 10) : Math.max(0, st.size - parseInt(rm[2], 10));
+      let end = rm[1] && rm[2] ? parseInt(rm[2], 10) : st.size - 1;
+      end = Math.min(end, st.size - 1);
+      if (start > end || start >= st.size) {
+        res.writeHead(416, { 'Content-Range': `bytes */${st.size}` });
+        res.end();
+        return;
+      }
+      res.writeHead(206, {
+        ...headers,
+        'Content-Range': `bytes ${start}-${end}/${st.size}`,
+        'Content-Length': end - start + 1,
+      });
+      if (req.method === 'HEAD') { res.end(); return; }
+      fs.createReadStream(file, { start, end }).pipe(res);
+      return;
+    }
+    res.writeHead(200, { ...headers, 'Content-Length': st.size });
+    if (req.method === 'HEAD') { res.end(); return; }
+    fs.createReadStream(file).pipe(res);
+    return;
+  }
+  if (req.method === 'DELETE') {
     try {
       await fsp.unlink(path.join(OUTPUTS_DIR, name));
       sendJson(res, 200, { ok: true });
@@ -452,6 +497,7 @@ async function handleGenerate(req, res) {
 
   const payload = { model, request };
   if (typeof body.busy_timeout_ms === 'number') payload.busy_timeout_ms = body.busy_timeout_ms;
+  log(`generate request: model=${model} keys=${Object.keys(request).join(',')}`);
 
   const out = await enqueue(async () => {
     const { status, text } = await postJson(`http://127.0.0.1:${state.enginePort}/v1/tasks/run`, payload);
@@ -459,9 +505,15 @@ async function handleGenerate(req, res) {
     try { json = JSON.parse(text); } catch { json = { raw: text }; }
     if (status < 200 || status >= 300) {
       const msg = json && json.error && json.error.message ? json.error.message : text.slice(0, 500);
+      log(`engine error ${status}: ${msg}`);
       return { ok: false, status, error: msg };
     }
+    if (json && json.error) {
+      log(`engine task error: ${JSON.stringify(json.error).slice(0, 500)}`);
+      return { ok: false, status: 500, error: json.error.message || 'engine task failed' };
+    }
     const saved = await saveResultAudio(json, model);
+    log(`generate done: saved=${saved.join(',') || 'none'}`);
     return { ok: true, result: json, files: saved };
   });
 
@@ -509,7 +561,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (pathname === '/api/status') return await handleStatus(res);
     if (pathname === '/api/models') return await handleModels(res);
-    if (pathname.startsWith('/api/files')) return await handleFiles(res, req.method, pathname);
+    if (pathname.startsWith('/api/files')) return await handleFiles(req, res, pathname);
     if (pathname === '/api/generate' && req.method === 'POST') {
       if (!(await ensureEngine())) {
         sendError(res, 503, state.lastError || 'engine not ready');
