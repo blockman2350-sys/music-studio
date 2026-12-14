@@ -177,7 +177,11 @@ async function startEngine() {
 
   const onData = (chunk) => {
     for (const line of chunk.toString().split(/\r?\n/)) {
-      if (line.trim()) pushLog(line);
+      const t = line.trim();
+      // The engine floods stdout with per-op timing and shader-compile
+      // noise; keep the visible log for anything actionable.
+      if (!t || t.startsWith('[TIMING') || t.startsWith('ggml_')) continue;
+      pushLog(t);
     }
   };
   state.engine.stdout.on('data', onData);
